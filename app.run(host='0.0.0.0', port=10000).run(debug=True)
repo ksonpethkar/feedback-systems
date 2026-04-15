@@ -1,0 +1,49 @@
+from flask import Flask, render_template, request, redirect
+import sqlite3
+import json
+import os
+
+app = Flask(__name__)
+
+DB = 'responses.db'
+QUESTIONS_FILE = 'questions.json'
+
+def init_db():
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute('''CREATE TABLE IF NOT EXISTS responses
+                 (id INTEGER PRIMARY KEY AUTOINCREMENT, answers TEXT)''')
+    conn.commit()
+    conn.close()
+
+def load_questions():
+    with open(QUESTIONS_FILE, 'r') as f:
+        return json.load(f)
+
+@app.route('/')
+def form():
+    questions = load_questions()
+    return render_template('form.html', questions=questions)
+
+@app.route('/submit', methods=['POST'])
+def submit():
+    answers = dict(request.form)
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute("INSERT INTO responses (answers) VALUES (?)", (json.dumps(answers),))
+    conn.commit()
+    conn.close()
+    return "Thank you! Response submitted."
+
+@app.route('/admin')
+def admin():
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute("SELECT * FROM responses")
+    data = c.fetchall()
+    conn.close()
+    return render_template('admin.html', data=data)
+
+if __name__ == '__main__':
+    init_db()
+    app.run(host='0.0.0.0', port=10000)
